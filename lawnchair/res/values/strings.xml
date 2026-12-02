@@ -235,6 +235,9 @@
     <string name="font_picker_label">Font customization</string>
     <string name="font_picker_description">Some text remains unchanged</string>
 
+    <string name="smartspace_style">Style</string>
+    <string name="smartspace_title_text_size">Main text size</string>
+    <string name="smartspace_subtitle_text_size">Subtitle text size</string>
     <string name="smartspace_calendar_label">At a Glance calendar customization</string>
     <string name="smartspace_calendar_description">Allow showing date in non-Gregorian calendar systems</string>
 

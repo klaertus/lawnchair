@@ -3,6 +3,7 @@ package app.lawnchair.smartspace
 import android.content.Context
 import android.text.TextUtils
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -11,6 +12,8 @@ import android.widget.TextView
 import androidx.core.text.layoutDirection
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
+import app.lawnchair.preferences2.PreferenceManager2
+import app.lawnchair.preferences2.firstCached
 import app.lawnchair.smartspace.model.SmartspaceAction
 import app.lawnchair.smartspace.model.SmartspaceTarget
 import app.lawnchair.smartspace.model.hasIntent
@@ -50,6 +53,21 @@ class BcSmartspaceCard @JvmOverloads constructor(
             nextAlarmImageView = it.findViewById(R.id.alarm_icon)
             nextAlarmTextView = it.findViewById(R.id.alarm_text)
         }
+        applyTextSizeFactors()
+    }
+
+    // Lawnchair: user-adjustable At a Glance text sizes
+    private fun applyTextSizeFactors() {
+        val prefs = PreferenceManager2.getInstance(context)
+        val titleFactor = prefs.smartspaceTitleTextSizeFactor.firstCached()
+        val subtitleFactor = prefs.smartspaceSubtitleTextSizeFactor.firstCached()
+        listOf(dateView, titleTextView).forEach { it?.scaleTextSize(titleFactor) }
+        listOf(subtitleTextView, baseActionIconSubtitleView, nextAlarmTextView)
+            .forEach { it?.scaleTextSize(subtitleFactor) }
+    }
+
+    private fun TextView.scaleTextSize(factor: Float) {
+        if (factor != 1f) setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize * factor)
     }
 
     fun setSmartspaceTarget(target: SmartspaceTarget, multipleCards: Boolean) {

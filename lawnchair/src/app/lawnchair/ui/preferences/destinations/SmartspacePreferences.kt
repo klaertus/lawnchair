@@ -142,6 +142,33 @@ private fun LawnchairSmartspaceSettings(
                 }
         }
         SmartspaceDateAndTimePreferences()
+        SmartspaceStylePreferences()
+    }
+}
+
+@Composable
+private fun SmartspaceStylePreferences(
+    modifier: Modifier = Modifier,
+) {
+    val preferenceManager2 = preferenceManager2()
+    PreferenceGroup(
+        heading = stringResource(id = R.string.smartspace_style),
+        modifier = modifier.padding(top = 8.dp),
+    ) {
+        SliderPreference(
+            label = stringResource(id = R.string.smartspace_title_text_size),
+            adapter = preferenceManager2.smartspaceTitleTextSizeFactor.getAdapter(),
+            step = 0.1f,
+            valueRange = 0.5F..2F,
+            showAsPercentage = true,
+        )
+        SliderPreference(
+            label = stringResource(id = R.string.smartspace_subtitle_text_size),
+            adapter = preferenceManager2.smartspaceSubtitleTextSizeFactor.getAdapter(),
+            step = 0.1f,
+            valueRange = 0.5F..2F,
+            showAsPercentage = true,
+        )
     }
 }
 

@@ -808,6 +808,18 @@ class PreferenceManager2 @Inject constructor(
         save = { it.toString() },
     )
 
+    val smartspaceTitleTextSizeFactor = preference(
+        key = floatPreferencesKey(name = "smartspace_title_text_size_factor"),
+        defaultValue = 1f,
+        onSet = { reloadHelper.reloadGrid() },
+    )
+
+    val smartspaceSubtitleTextSizeFactor = preference(
+        key = floatPreferencesKey(name = "smartspace_subtitle_text_size_factor"),
+        defaultValue = 1f,
+        onSet = { reloadHelper.reloadGrid() },
+    )
+
     val smartspaceCalendar = preference(
         key = stringPreferencesKey(name = "smartspace_calendar"),
         defaultValue = SmartspaceCalendar.fromString(context.getString(R.string.config_default_smart_space_calendar)),
