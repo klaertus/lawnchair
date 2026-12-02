@@ -76,6 +76,24 @@ class LawnchairAlphabeticalAppsList<T>(
         }
     }
 
+    /** Lawnchair: listeners notified after the adapter items were rebuilt (paged drawer). */
+    // Nullable: updateAdapterItems may run before this class's fields are initialized
+    private var adapterItemsListeners: MutableList<Runnable>? = null
+
+    fun addAdapterItemsListener(listener: Runnable) {
+        val listeners = adapterItemsListeners ?: mutableListOf<Runnable>().also { adapterItemsListeners = it }
+        if (listener !in listeners) listeners.add(listener)
+    }
+
+    fun removeAdapterItemsListener(listener: Runnable) {
+        adapterItemsListeners?.remove(listener)
+    }
+
+    override fun updateAdapterItems() {
+        super.updateAdapterItems()
+        adapterItemsListeners?.toList()?.forEach { it.run() }
+    }
+
     override fun updateItemFilter(itemFilter: Predicate<ItemInfo>?) {
         mItemFilter = Predicate { info ->
             require(info is AppInfo) { "`info` must be an instance of `AppInfo`." }

@@ -113,6 +113,7 @@ import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
+import app.lawnchair.allapps.paged.PagedDrawerController;
 import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
 import static com.topjohnwu.superuser.internal.Utils.context;
 import app.lawnchair.allapps.LawnchairAlphabeticalAppsList;
@@ -192,6 +193,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     protected View mSearchContainer;
     protected SearchUiManager mSearchUiManager;
     protected boolean mUsingTabs;
+    // Lawnchair: One UI style paged drawer (null-safe: may be used before construction ends)
+    private PagedDrawerController mPagedDrawer;
     protected RecyclerViewFastScroller mTouchHandler;
 
     /** {@code true} when rendered view is in search state instead of the scroll state. */
@@ -238,6 +241,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         
         pref2 = PreferenceManager2.getInstance(mActivityContext);
         pref = PreferenceManager.getInstance(mActivityContext);
+        // Lawnchair: One UI style paged drawer
+        mPagedDrawer = new PagedDrawerController(this);
         
         mScrimColor = ColorTokens.AllAppsScrimColor.resolveColor(context);
         mHeaderThreshold = getResources().getDimensionPixelSize(
@@ -677,6 +682,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         reset(true /* animate */, !isSearching() && !keepSearchFocus /* exitSearch */);
 
         mWorkManager.onActivePageChanged(currentActivePage);
+        if (mPagedDrawer != null) {
+            mPagedDrawer.updateVisibility();
+        }
     }
 
     protected void rebindAdapters() {
@@ -765,6 +773,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         mAllAppsStore.registerIconContainer(mAH.get(AdapterHolder.MAIN).mRecyclerView);
         mAllAppsStore.registerIconContainer(mAH.get(AdapterHolder.WORK).mRecyclerView);
         mAllAppsStore.registerIconContainer(mAH.get(AdapterHolder.SEARCH).mRecyclerView);
+        if (mPagedDrawer != null) {
+            mPagedDrawer.onAppsContainerReplaced();
+        }
     }
 
     /**
@@ -1468,6 +1479,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         if (mHeader.isSetUp()) {
             mHeader.setActiveRV(getCurrentPage());
         }
+        if (mPagedDrawer != null) {
+            mPagedDrawer.updateVisibility();
+        }
     }
 
     private void applyAdapterSideAndBottomPaddings(DeviceProfile grid) {
@@ -1807,7 +1821,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         return bottom + mHeader.getTop();
     }
 
-    boolean isUsingTabs() {
+    public boolean isUsingTabs() {
         return mUsingTabs;
     }
 

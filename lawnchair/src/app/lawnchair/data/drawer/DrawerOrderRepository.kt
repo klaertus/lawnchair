@@ -4,11 +4,14 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Handler
+import android.os.Looper
 import androidx.core.content.ContextCompat
 import app.lawnchair.allapps.paged.DrawerOrder
 import app.lawnchair.data.AppDatabase
 import app.lawnchair.util.MainThreadInitializedObject
 import com.android.launcher3.util.SafeCloseable
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -28,6 +31,8 @@ class DrawerOrderRepository private constructor(context: Context) : SafeCloseabl
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _orderFlow = MutableStateFlow<Map<String, Int>>(emptyMap())
+    private val listeners = CopyOnWriteArrayList<Runnable>()
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     /** Current stored order (key -> rank). Empty until loaded. */
     val orderFlow: StateFlow<Map<String, Int>> = _orderFlow.asStateFlow()
@@ -45,7 +50,7 @@ class DrawerOrderRepository private constructor(context: Context) : SafeCloseabl
         scope.launch {
             val loaded = dao.getAll().associate { it.key to it.rank }
             // Don't overwrite an order saved before the load finished
-            _orderFlow.compareAndSet(emptyMap(), loaded)
+            if (_orderFlow.compareAndSet(emptyMap(), loaded)) notifyListeners()
         }
         val filter = IntentFilter(Intent.ACTION_PACKAGE_FULLY_REMOVED).apply {
             addDataScheme("package")
@@ -58,10 +63,24 @@ class DrawerOrderRepository private constructor(context: Context) : SafeCloseabl
         )
     }
 
+    /** Called on the main thread whenever the order changes (save, load, uninstall). */
+    fun addListener(listener: Runnable) {
+        listeners.addIfAbsent(listener)
+    }
+
+    fun removeListener(listener: Runnable) {
+        listeners.remove(listener)
+    }
+
+    private fun notifyListeners() {
+        mainHandler.post { listeners.forEach { it.run() } }
+    }
+
     fun storedOrder(): Map<String, Int> = _orderFlow.value
 
     fun save(order: Map<String, Int>) {
         _orderFlow.value = order
+        notifyListeners()
         scope.launch {
             dao.replaceAll(order.map { (key, rank) -> DrawerOrderEntity(key, rank) })
         }
