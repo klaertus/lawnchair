@@ -78,13 +78,22 @@ fun AppDrawerPreferences(
         modifier = modifier,
     ) {
         val drawerListAdapter = prefs.drawerList.getAdapter()
+        val pagedDrawerAdapter = prefs2.pagedDrawer.getAdapter()
+        val horizontal = pagedDrawerAdapter.state.value
         Column {
-            DrawerLayoutPreference(drawerListAdapter)
-            ExpandAndShrink(visible = drawerListAdapter.state.value) {
-                AppDrawerFolderPreferenceItem()
+            DrawerOrientationPreference(
+                horizontal = horizontal,
+                onChange = { toHorizontal ->
+                    // Pages use the list data: leave the categories mode when going horizontal
+                    if (toHorizontal && !drawerListAdapter.state.value) drawerListAdapter.onChange(true)
+                    pagedDrawerAdapter.onChange(toHorizontal)
+                },
+            )
+            ExpandAndShrink(visible = !horizontal) {
+                VerticalDrawerPreferences(drawerListAdapter)
             }
-            ExpandAndShrink(visible = drawerListAdapter.state.value) {
-                PagedDrawerPreferences()
+            ExpandAndShrink(visible = horizontal) {
+                HorizontalDrawerPreferences()
             }
         }
         val hiddenApps = prefs2.hiddenApps.getAdapter().state.value
@@ -206,7 +215,24 @@ fun AppDrawerPreferences(
                 )
             }
         }
-        PreferenceGroup(heading = stringResource(id = R.string.advanced)) {
+    }
+}
+
+/** Options that only apply to the vertical (scrolling list) drawer. */
+@Composable
+private fun VerticalDrawerPreferences(drawerListAdapter: PreferenceAdapter<Boolean>) {
+    val prefs2 = preferenceManager2()
+    Column {
+        PreferenceGroup(
+            heading = stringResource(id = R.string.drawer_vertical_options),
+            modifier = Modifier.padding(top = 8.dp),
+        ) {
+            DrawerLayoutPreference(drawerListAdapter)
+        }
+        ExpandAndShrink(visible = drawerListAdapter.state.value) {
+            AppDrawerFolderPreferenceItem()
+        }
+        PreferenceGroup {
             SwitchPreference(
                 label = stringResource(id = R.string.pref_all_apps_remember_position_title),
                 description = stringResource(id = R.string.pref_all_apps_remember_position_description),
@@ -220,17 +246,15 @@ fun AppDrawerPreferences(
     }
 }
 
+/** Options that only apply to the horizontal (One UI style pages) drawer. */
 @Composable
-private fun PagedDrawerPreferences() {
+private fun HorizontalDrawerPreferences() {
     val context = LocalContext.current
-    val pagedDrawerAdapter = preferenceManager2().pagedDrawer.getAdapter()
-    PreferenceGroup(modifier = Modifier.padding(top = 8.dp)) {
-        SwitchPreference(
-            adapter = pagedDrawerAdapter,
-            label = stringResource(id = R.string.paged_drawer_label),
-            description = stringResource(id = R.string.paged_drawer_description),
-        )
-        ExpandAndShrink(visible = pagedDrawerAdapter.state.value) {
+    Column {
+        PreferenceGroup(
+            heading = stringResource(id = R.string.drawer_horizontal_options),
+            modifier = Modifier.padding(top = 8.dp),
+        ) {
             ClickablePreference(
                 label = stringResource(id = R.string.paged_drawer_sort_alphabetically),
                 confirmationText = stringResource(id = R.string.paged_drawer_sort_confirmation),
@@ -240,13 +264,75 @@ private fun PagedDrawerPreferences() {
                 },
             )
         }
+        AppDrawerFolderPreferenceItem()
     }
 }
 
+/** Vertical list or horizontal pages. */
+@Composable
+private fun DrawerOrientationPreference(horizontal: Boolean, onChange: (Boolean) -> Unit) {
+    SwitchPreferenceWithPreview(
+        label = stringResource(id = R.string.layout),
+        checked = horizontal,
+        onCheckedChange = onChange,
+        disabledLabel = stringResource(id = R.string.drawer_vertical),
+        disabledContent = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                repeat(3) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        repeat(4) {
+                            Box(
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
+                            )
+                        }
+                    }
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .height(24.dp)
+                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(2.dp)),
+            )
+        },
+        enabledLabel = stringResource(id = R.string.drawer_horizontal),
+        enabledContent = {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                repeat(2) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        repeat(4) {
+                            Box(
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
+                            )
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    repeat(3) { index ->
+                        Box(
+                            modifier = Modifier
+                                .size(if (index == 0) 6.dp else 4.dp)
+                                .background(MaterialTheme.colorScheme.onSurfaceVariant, CircleShape),
+                        )
+                    }
+                }
+            }
+        },
+    )
+}
+
+/** Vertical drawer type: plain list or automatic categories. */
 @Composable
 private fun DrawerLayoutPreference(drawerListAdapter: PreferenceAdapter<Boolean>) {
     SwitchPreferenceWithPreview(
-        label = stringResource(id = R.string.layout),
+        label = stringResource(id = R.string.drawer_type_label),
         checked = !drawerListAdapter.state.value,
         onCheckedChange = { drawerListAdapter.onChange(!it) },
         disabledLabel = stringResource(id = R.string.feed_default),

@@ -933,6 +933,11 @@
 
     <string name="max_folder_columns">Maximum folder columns</string>
     <string name="max_folder_rows">Maximum folder rows</string>
+    <string name="drawer_vertical">Vertical</string>
+    <string name="drawer_horizontal">Horizontal</string>
+    <string name="drawer_vertical_options">Vertical options</string>
+    <string name="drawer_horizontal_options">Horizontal options</string>
+    <string name="drawer_type_label">Type</string>
     <string name="paged_drawer_label">Pages (custom order)</string>
     <string name="paged_drawer_description">Swipe through pages of apps and arrange them freely, like a second home screen</string>
     <string name="paged_drawer_sort_alphabetically">Sort A→Z</string>
