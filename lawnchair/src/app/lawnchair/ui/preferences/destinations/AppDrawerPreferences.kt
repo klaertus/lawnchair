@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -35,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.lawnchair.data.drawer.DrawerOrderRepository
 import app.lawnchair.preferences.PreferenceAdapter
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
@@ -43,6 +45,7 @@ import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.components.AppDrawerHapticFeedbackPreference
 import app.lawnchair.ui.preferences.components.NavigationActionPreference
 import app.lawnchair.ui.preferences.components.colorpreference.ColorPreference
+import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.controls.SliderPreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreferenceWithPreview
@@ -79,6 +82,9 @@ fun AppDrawerPreferences(
             DrawerLayoutPreference(drawerListAdapter)
             ExpandAndShrink(visible = drawerListAdapter.state.value) {
                 AppDrawerFolderPreferenceItem()
+            }
+            ExpandAndShrink(visible = drawerListAdapter.state.value) {
+                PagedDrawerPreferences()
             }
         }
         val hiddenApps = prefs2.hiddenApps.getAdapter().state.value
@@ -209,6 +215,29 @@ fun AppDrawerPreferences(
             SwitchPreference(
                 label = stringResource(id = R.string.pref_all_apps_show_scrollbar_title),
                 adapter = prefs2.showScrollbar.getAdapter(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PagedDrawerPreferences() {
+    val context = LocalContext.current
+    val pagedDrawerAdapter = preferenceManager2().pagedDrawer.getAdapter()
+    PreferenceGroup(modifier = Modifier.padding(top = 8.dp)) {
+        SwitchPreference(
+            adapter = pagedDrawerAdapter,
+            label = stringResource(id = R.string.paged_drawer_label),
+            description = stringResource(id = R.string.paged_drawer_description),
+        )
+        ExpandAndShrink(visible = pagedDrawerAdapter.state.value) {
+            ClickablePreference(
+                label = stringResource(id = R.string.paged_drawer_sort_alphabetically),
+                confirmationText = stringResource(id = R.string.paged_drawer_sort_confirmation),
+                onClick = {
+                    // An empty order falls back to folders first, then apps A→Z
+                    DrawerOrderRepository.getInstance(context).save(emptyMap())
+                },
             )
         }
     }

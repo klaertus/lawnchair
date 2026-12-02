@@ -933,6 +933,11 @@
 
     <string name="max_folder_columns">Maximum folder columns</string>
     <string name="max_folder_rows">Maximum folder rows</string>
+    <string name="paged_drawer_label">Pages (custom order)</string>
+    <string name="paged_drawer_description">Swipe through pages of apps and arrange them freely, like a second home screen</string>
+    <string name="paged_drawer_sort_alphabetically">Sort A→Z</string>
+    <string name="paged_drawer_sort_confirmation">Reset the custom order and sort apps alphabetically?</string>
+    <string name="paged_drawer_home_drop_zone">Home</string>
     <string name="fixed_size_folders_label">Fixed-size folders</string>
     <string name="fixed_size_folders_vertical_position_label">Vertical position</string>
     <string name="fixed_size_folders_description">Open folders full width with the same size, whatever the number of apps</string>

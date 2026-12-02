@@ -731,6 +731,13 @@ class PreferenceManager2 @Inject constructor(
         onSet = { reloadHelper.reloadGrid() },
     )
 
+    // Lawnchair: One UI style paged app drawer with custom order (list mode only)
+    val pagedDrawer = preference(
+        key = booleanPreferencesKey(name = "paged_drawer"),
+        defaultValue = false,
+        onSet = { reloadHelper.recreate() },
+    )
+
     val fixedSizeFolders = preference(
         key = booleanPreferencesKey(name = "fixed_size_folders"),
         defaultValue = false,
