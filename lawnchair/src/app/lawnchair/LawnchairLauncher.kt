@@ -26,6 +26,7 @@ import android.os.Bundle
 import android.util.Pair
 import android.view.Display
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewTreeObserver
 import android.window.SplashScreen
 import androidx.core.view.WindowInsetsCompat
@@ -54,6 +55,7 @@ import app.lawnchair.views.LawnchairFloatingSurfaceView
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.BaseActivity
 import com.android.launcher3.BubbleTextView
+import com.android.launcher3.DropTarget
 import com.android.launcher3.GestureNavContract
 import com.android.launcher3.LauncherAppState
 import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_ALL_APPS_PREDICTION
@@ -62,6 +64,7 @@ import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_WIDGETS_PREDIC
 import com.android.launcher3.LauncherState
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
+import com.android.launcher3.dragndrop.DragOptions
 import com.android.launcher3.folder.FolderIcon
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.PredictedContainerInfo
@@ -271,10 +274,39 @@ class LawnchairLauncher : QuickstepLauncher() {
         out.add(SearchBarStateHandler(this))
     }
 
+    /**
+     * Paged drawer: keep the folder popup, and start a drag (reorder) once the finger moves.
+     */
+    private fun startPagedDrawerFolderDrag(folderIcon: FolderIcon) {
+        val pagedView = appsView.pagedDrawerView ?: return
+        if (!pagedView.containsItemView(folderIcon)) return
+        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+        val options = DragOptions().apply {
+            preDragCondition = object : DragOptions.PreDragCondition {
+                override fun shouldStartDrag(distanceDragged: Double) = distanceDragged > touchSlop
+
+                override fun onPreDragStart(dragObject: DropTarget.DragObject) = Unit
+
+                override fun onPreDragEnd(dragObject: DropTarget.DragObject, dragStarted: Boolean) {
+                    if (dragStarted) {
+                        AbstractFloatingView.closeOpenViews(
+                            this@LawnchairLauncher,
+                            false,
+                            AbstractFloatingView.TYPE_OPTIONS_POPUP,
+                        )
+                    }
+                }
+            }
+        }
+        workspace.beginDragShared(folderIcon, pagedView, options)
+    }
+
     override fun getAllAppsItemLongClickListener(): View.OnLongClickListener {
         return View.OnLongClickListener { view ->
             if (view is FolderIcon && view.mInfo.id != ItemInfo.NO_ID) {
-                LawnchairShortcut.showAppDrawerFolderPopup(this, view)
+                val shown = LawnchairShortcut.showAppDrawerFolderPopup(this, view)
+                startPagedDrawerFolderDrag(view)
+                shown
             } else {
                 super.getAllAppsItemLongClickListener().onLongClick(view)
             }

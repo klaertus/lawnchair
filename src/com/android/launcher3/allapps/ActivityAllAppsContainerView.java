@@ -113,6 +113,7 @@ import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
+import app.lawnchair.allapps.paged.DrawerPagedView;
 import app.lawnchair.allapps.paged.PagedDrawerController;
 import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
 import static com.topjohnwu.superuser.internal.Utils.context;
@@ -1823,6 +1824,12 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
     public boolean isUsingTabs() {
         return mUsingTabs;
+    }
+
+    /** Lawnchair: the paged drawer view, when the paged drawer is enabled and set up. */
+    @Nullable
+    public DrawerPagedView getPagedDrawerView() {
+        return mPagedDrawer != null ? mPagedDrawer.getPagedView() : null;
     }
 
     /**

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lawnchair: paged drawer, shown while dragging: drop here to continue on the home screen -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/drawer_home_drop_zone"
+    android:layout_width="match_parent"
+    android:layout_height="64dp"
+    android:layout_marginHorizontal="16dp"
+    android:background="@drawable/drawer_home_drop_zone_bg"
+    android:gravity="center"
+    android:text="@string/paged_drawer_home_drop_zone"
+    android:textColor="?android:attr/textColorPrimary"
+    android:textSize="16sp"
+    android:visibility="gone" />

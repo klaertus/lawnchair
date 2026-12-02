@@ -6,20 +6,30 @@ import static com.android.launcher3.allapps.BaseAllAppsAdapter.VIEW_TYPE_PRIVATE
 
 import android.content.Context;
 import android.graphics.Point;
+import android.graphics.Rect;
+import android.os.Looper;
 import android.util.AttributeSet;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 
+import androidx.annotation.Nullable;
+
+import com.android.launcher3.Alarm;
 import com.android.launcher3.BubbleTextView;
 import com.android.launcher3.CellLayout;
 import com.android.launcher3.DeviceProfile;
+import com.android.launcher3.DragSource;
+import com.android.launcher3.DropTarget;
 import com.android.launcher3.Launcher;
+import com.android.launcher3.LauncherState;
 import com.android.launcher3.PagedView;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem;
 import com.android.launcher3.celllayout.CellLayoutLayoutParams;
+import com.android.launcher3.dragndrop.DragController;
+import com.android.launcher3.dragndrop.DragOptions;
 import com.android.launcher3.folder.FolderIcon;
 import com.android.launcher3.model.data.AppInfo;
 import com.android.launcher3.model.data.FolderInfo;
@@ -39,7 +49,12 @@ import java.util.Map;
  * Lawnchair: One UI style app drawer. Horizontal pages of a grid, items in the user's custom
  * order (no gaps). Items come from the personal {@code AlphabeticalAppsList} adapter items.
  */
-public class DrawerPagedView extends PagedView<PageIndicatorDots> {
+public class DrawerPagedView extends PagedView<PageIndicatorDots>
+        implements DragSource, DropTarget, DragController.DragListener {
+
+    private static final int REORDER_DELAY = 250;
+    private static final int SCROLL_HINT_DELAY = 500;
+    private static final float EDGE_FACTOR = 0.25f;
 
     /** One reorderable (or trailing, non-reorderable) drawer item. */
     static final class Entry {
@@ -176,18 +191,235 @@ public class DrawerPagedView extends PagedView<PageIndicatorDots> {
         return icon;
     }
 
-    private final Runnable mOrderListener = this::rebuild;
+    private final Runnable mOrderListener = () -> {
+        if (mDragKey == null) rebuild();
+    };
 
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         mRepository.addListener(mOrderListener);
+        Launcher launcher = Launcher.getLauncher(getContext());
+        launcher.getDragController().addDropTarget(this);
+        launcher.getDragController().addDragListener(this);
     }
 
     @Override
     protected void onDetachedFromWindow() {
         mRepository.removeListener(mOrderListener);
+        Launcher launcher = Launcher.getLauncher(getContext());
+        launcher.getDragController().removeDropTarget(this);
+        launcher.getDragController().removeDragListener(this);
         super.onDetachedFromWindow();
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Drag and drop: reorder inside the drawer, top "Home" zone continues on the home screen
+    // ---------------------------------------------------------------------------------------
+
+    @Nullable private String mDragKey;
+    private List<String> mLayoutAtDragStart = new ArrayList<>();
+    private int mEmptyIndex = -1;
+    private int mTargetIndex = -1;
+    private int mPrevTargetIndex = -1;
+    private int mScrollDir = 0;
+    private boolean mHandedToHome;
+    @Nullable private View mHomeZone;
+
+    private final Alarm mReorderAlarm = new Alarm(Looper.getMainLooper());
+    private final Alarm mScrollAlarm = new Alarm(Looper.getMainLooper());
+
+    /** The Home strip shown at the top of the drawer while dragging. */
+    public void setHomeZone(@Nullable View homeZone) {
+        mHomeZone = homeZone;
+    }
+
+    /** Whether the view is a reorderable item of these pages (used to pick the drag source). */
+    public boolean containsItemView(View v) {
+        for (Entry e : mEntries) {
+            if (e.view == v) return e.reorderable;
+        }
+        return false;
+    }
+
+    private int indexOfKey(@Nullable String key) {
+        for (int i = 0; i < mEntries.size(); i++) {
+            if (mEntries.get(i).key.equals(key)) return i;
+        }
+        return -1;
+    }
+
+    private int reorderableCount() {
+        int n = 0;
+        for (Entry e : mEntries) {
+            if (e.reorderable) n++;
+        }
+        return n;
+    }
+
+    @Override
+    public void onDragStart(DragObject dragObject, DragOptions options) {
+        if (dragObject.dragSource != this) return;
+        mDragKey = null;
+        for (Entry e : mEntries) {
+            if (e.reorderable && e.view.getTag() == dragObject.originalDragInfo) {
+                mDragKey = e.key;
+                break;
+            }
+        }
+        mLayoutAtDragStart = getReorderableKeys();
+        mEmptyIndex = indexOfKey(mDragKey);
+        mPrevTargetIndex = -1;
+        mHandedToHome = false;
+        if (mHomeZone != null) mHomeZone.setVisibility(VISIBLE);
+    }
+
+    @Override
+    public void onDragEnd() {
+        mReorderAlarm.cancelAlarm();
+        mScrollAlarm.cancelAlarm();
+        if (mHomeZone != null) mHomeZone.setVisibility(GONE);
+        mDragKey = null;
+    }
+
+    @Override
+    public boolean isDropEnabled() {
+        return mDragKey != null && !mHandedToHome && isShown()
+                && Launcher.getLauncher(getContext()).isInState(LauncherState.ALL_APPS);
+    }
+
+    @Override
+    public void getHitRectRelativeToDragLayer(Rect outRect) {
+        // The whole drawer: dragging above the pages (header, search) means going home
+        Launcher launcher = Launcher.getLauncher(getContext());
+        launcher.getDragLayer().getDescendantRectRelativeToSelf(launcher.getAppsView(), outRect);
+    }
+
+    @Override
+    public boolean acceptDrop(DragObject d) {
+        return d.dragSource == this && mDragKey != null && !mHandedToHome;
+    }
+
+    @Override
+    public void prepareAccessibilityDrop() { }
+
+    @Override
+    public void onDragEnter(DragObject d) {
+        mPrevTargetIndex = -1;
+    }
+
+    @Override
+    public void onDragOver(DragObject d) {
+        if (mDragKey == null) return;
+        float[] center = d.getVisualCenter(null);
+        float x = center[0];
+        float y = center[1];
+
+        // Home zone (placed above the pages), or anything above it
+        if (y < homeZoneBottom()) {
+            if (!mDragKey.startsWith(DrawerOrder.FOLDER_PREFIX)) {
+                handOverToHome();
+            }
+            return;
+        }
+
+        int count = reorderableCount();
+        mTargetIndex = Math.min(rankForPoint(x, y), count - 1);
+        if (mTargetIndex != mPrevTargetIndex) {
+            mPrevTargetIndex = mTargetIndex;
+            mReorderAlarm.cancelAlarm();
+            mReorderAlarm.setOnAlarmListener(alarm -> moveEmptyTo(mTargetIndex));
+            mReorderAlarm.setAlarm(REORDER_DELAY);
+        }
+
+        // Edge of the page: turn the page after a short hover
+        int edge = (int) (getWidth() * EDGE_FACTOR / Math.max(1, mCountX));
+        int dir = x < edge ? -1 : (x > getWidth() - edge ? 1 : 0);
+        if (mIsRtl) dir = -dir;
+        int next = getNextPage() + dir;
+        if (dir != 0 && next >= 0 && next < getPageCount()) {
+            if (mScrollDir != dir || !mScrollAlarm.alarmPending()) {
+                mScrollDir = dir;
+                mScrollAlarm.cancelAlarm();
+                mScrollAlarm.setOnAlarmListener(alarm -> {
+                    snapToPage(getNextPage() + mScrollDir);
+                    mPrevTargetIndex = -1;
+                });
+                mScrollAlarm.setAlarm(SCROLL_HINT_DELAY);
+            }
+        } else {
+            mScrollDir = 0;
+            mScrollAlarm.cancelAlarm();
+        }
+    }
+
+    /** Bottom of the Home zone, in this view's coordinates. */
+    private int homeZoneBottom() {
+        if (mHomeZone == null || mHomeZone.getVisibility() != VISIBLE) return 0;
+        Launcher launcher = Launcher.getLauncher(getContext());
+        Rect zone = new Rect();
+        Rect self = new Rect();
+        launcher.getDragLayer().getDescendantRectRelativeToSelf(mHomeZone, zone);
+        launcher.getDragLayer().getDescendantRectRelativeToSelf(this, self);
+        return zone.bottom - self.top;
+    }
+
+    private void moveEmptyTo(int target) {
+        if (mEmptyIndex < 0 || target < 0 || target == mEmptyIndex
+                || target >= reorderableCount()) {
+            return;
+        }
+        Entry moved = mEntries.remove(mEmptyIndex);
+        mEntries.add(target, moved);
+        mEmptyIndex = target;
+        arrangeChildren();
+    }
+
+    private void handOverToHome() {
+        mHandedToHome = true;
+        mReorderAlarm.cancelAlarm();
+        mScrollAlarm.cancelAlarm();
+        if (mHomeZone != null) mHomeZone.setVisibility(GONE);
+        // Restore the drawer layout; the drag continues on the home screen
+        rebuild();
+        Launcher.getLauncher(getContext()).getStateManager()
+                .goToState(LauncherState.SPRING_LOADED);
+    }
+
+    @Override
+    public void onDragExit(DragObject d) {
+        mReorderAlarm.cancelAlarm();
+        mScrollAlarm.cancelAlarm();
+    }
+
+    @Override
+    public void onDrop(DragObject d, DragOptions options) {
+        if (mDragKey == null) return;
+        // Apply a pending reorder immediately
+        if (mReorderAlarm.alarmPending()) {
+            mReorderAlarm.cancelAlarm();
+            moveEmptyTo(mTargetIndex);
+        }
+        int finalIndex = indexOfKey(mDragKey);
+        mRepository.save(DrawerOrder.withMove(mLayoutAtDragStart, mRepository.storedOrder(),
+                mDragKey, finalIndex));
+
+        View view = finalIndex >= 0 ? mEntries.get(finalIndex).view : null;
+        if (view != null && view.getParent() != null && d.dragView != null) {
+            d.deferDragViewCleanupPostAnimation = true;
+            Launcher.getLauncher(getContext()).getDragLayer()
+                    .animateViewIntoPosition(d.dragView, view, null);
+        } else {
+            d.deferDragViewCleanupPostAnimation = false;
+        }
+    }
+
+    @Override
+    public void onDropCompleted(View target, DragObject d, boolean success) {
+        if (target != this || !success) {
+            // Dropped elsewhere (home) or cancelled: show the drawer as stored
+            post(this::rebuild);
+        }
     }
 
     @Override

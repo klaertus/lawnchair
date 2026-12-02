@@ -31,6 +31,7 @@ public class PagedDrawerController {
     private final Runnable mItemsListener = this::rebind;
 
     @Nullable private View mRoot;
+    @Nullable private View mHomeZone;
     @Nullable private DrawerPagedView mPagedView;
     @Nullable private LawnchairAlphabeticalAppsList<?> mAppsList;
 
@@ -63,6 +64,13 @@ public class PagedDrawerController {
                     .inflate(R.layout.drawer_paged_view, mContainer, false);
             mPagedView = mRoot.findViewById(R.id.drawer_paged_view);
             mPagedView.initParentViews(mRoot);
+            mHomeZone = LayoutInflater.from(mContainer.getContext())
+                    .inflate(R.layout.drawer_home_drop_zone, mContainer, false);
+            mPagedView.setHomeZone(mHomeZone);
+            mRoot.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> layoutHomeZone());
+        }
+        if (mHomeZone.getParent() instanceof ViewGroup zoneParent) {
+            zoneParent.removeView(mHomeZone);
         }
         if (mRoot.getParent() instanceof ViewGroup parent) {
             parent.removeView(mRoot);
@@ -73,6 +81,10 @@ public class PagedDrawerController {
                 ? new RelativeLayout.LayoutParams(rlp)
                 : new ViewGroup.LayoutParams(source);
         mContainer.addView(mRoot, mContainer.indexOfChild(appsContainer) + 1, lp);
+        // Home zone on top of everything in the drawer, placed just above the pages
+        mContainer.addView(mHomeZone, mHomeZone.getLayoutParams() instanceof RelativeLayout.LayoutParams
+                ? mHomeZone.getLayoutParams()
+                : new RelativeLayout.LayoutParams(mHomeZone.getLayoutParams()));
 
         AlphabeticalAppsList<?> list = mContainer.getPersonalAppList();
         if (mAppsList != null) mAppsList.removeAdapterItemsListener(mItemsListener);
@@ -81,6 +93,25 @@ public class PagedDrawerController {
 
         rebind();
         updateVisibility();
+    }
+
+    /**
+     * Places the Home zone right above the pages (over the search bar / header). When there
+     * isn't enough room above (search bar hidden), the pages get a top padding instead.
+     */
+    private void layoutHomeZone() {
+        if (mRoot == null || mHomeZone == null || mPagedView == null) return;
+        int zoneHeight = mHomeZone.getLayoutParams().height;
+        int statusBar = Launcher.getLauncher(mContainer.getContext())
+                .getDeviceProfile().getInsets().top;
+        int rootTop = mRoot.getTop();
+        int zoneTop = Math.max(statusBar, rootTop - zoneHeight);
+        mHomeZone.setTranslationY(zoneTop);
+        int neededPadding = Math.max(0, zoneTop + zoneHeight - rootTop);
+        if (mPagedView.getPaddingTop() != neededPadding) {
+            mPagedView.setPadding(mPagedView.getPaddingLeft(), neededPadding,
+                    mPagedView.getPaddingRight(), mPagedView.getPaddingBottom());
+        }
     }
 
     /** Re-reads the personal list items into the pages. */
@@ -105,7 +136,8 @@ public class PagedDrawerController {
 
         AllAppsRecyclerView rv = mContainer.getActiveRecyclerView();
         if (show && mPagedView != null && rv != null) {
-            mPagedView.setPadding(rv.getPaddingLeft(), 0, rv.getPaddingRight(), 0);
+            mPagedView.setPadding(rv.getPaddingLeft(), mPagedView.getPaddingTop(),
+                    rv.getPaddingRight(), 0);
             mRoot.setPadding(0, 0, 0, rv.getPaddingBottom());
         }
     }

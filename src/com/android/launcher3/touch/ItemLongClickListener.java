@@ -48,6 +48,7 @@ import com.android.launcher3.widget.NavigableAppWidgetHostView;
 import com.android.launcher3.widget.PendingItemDragHelper;
 import com.android.launcher3.widget.WidgetCell;
 import com.android.launcher3.widget.WidgetImageView;
+import app.lawnchair.allapps.paged.DrawerPagedView;
 
 /**
  * Class to handle long-clicks on workspace items and start drag as a result.
@@ -174,7 +175,13 @@ public class ItemLongClickListener {
             }
         });
 
-        launcher.getWorkspace().beginDragShared(v, launcher.getAppsView(), new DragOptions());
+        // Lawnchair: apps of the paged drawer are dragged with the pages as source (reorder)
+        DragSource source = launcher.getAppsView();
+        DrawerPagedView pagedView = launcher.getAppsView().getPagedDrawerView();
+        if (pagedView != null && pagedView.containsItemView(v)) {
+            source = pagedView;
+        }
+        launcher.getWorkspace().beginDragShared(v, source, new DragOptions());
         return false;
     }
 

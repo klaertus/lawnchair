@@ -146,6 +146,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
+import app.lawnchair.allapps.paged.DrawerPagedView;
 import app.lawnchair.hotseat.HotseatPagedView;
 import app.lawnchair.gestures.PanToMoveController;
 import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
@@ -572,7 +573,10 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         if (!(options.isAccessibleDrag && dragObject.dragSource instanceof Folder)) {
             mPanToMoveController.onDragStarted();
         }
-        if (!mLauncher.isInState(EDIT_MODE)) {
+        // Lawnchair: drags from the paged drawer stay in the drawer (reorder) until they
+        // reach its Home zone, which switches to SPRING_LOADED itself
+        if (!mLauncher.isInState(EDIT_MODE)
+                && !(dragObject.dragSource instanceof DrawerPagedView)) {
             mLauncher.getStateManager().goToState(SPRING_LOADED);
         }
         mStatsLogManager.logger().withItemInfo(dragObject.dragInfo)
