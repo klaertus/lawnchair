@@ -77,6 +77,11 @@ fun FolderPreferences(
             )
         }
         PreferenceGroup(heading = stringResource(id = R.string.grid)) {
+            SwitchPreference(
+                adapter = prefs2.fixedSizeFolders.getAdapter(),
+                label = stringResource(id = R.string.fixed_size_folders_label),
+                description = stringResource(id = R.string.fixed_size_folders_description),
+            )
             SliderPreference(
                 label = stringResource(id = R.string.max_folder_columns),
                 adapter = prefs2.folderColumns.getAdapter(),
