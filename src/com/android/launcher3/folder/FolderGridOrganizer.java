@@ -42,6 +42,7 @@ public class FolderGridOrganizer {
     private int mCountX;
     private int mCountY;
     private boolean mDisplayingUpperLeftQuadrant = false;
+    private boolean mFixedSize = false;
     private static final int PREVIEW_MAX_ROWS = 2;
     private static final int PREVIEW_MAX_COLUMNS = 2;
 
@@ -81,6 +82,19 @@ public class FolderGridOrganizer {
         return this;
     }
 
+    /**
+     * Lawnchair: when enabled, the grid always uses the maximum size regardless of item count
+     * (One UI style fixed-size folders). Only meant for the open folder layout.
+     */
+    public FolderGridOrganizer setFixedSize(boolean fixedSize) {
+        if (fixedSize != mFixedSize) {
+            mFixedSize = fixedSize;
+            // Force a recompute on the next setContentSize call
+            mNumItemsInFolder = -1;
+        }
+        return this;
+    }
+
     public int getCountX() {
         return mCountX;
     }
@@ -99,6 +113,11 @@ public class FolderGridOrganizer {
      * maintaining the restrictions of {@link #mMaxCountX} &amp; {@link #mMaxCountY}.
      */
     private void calculateGridSize(int count) {
+        if (mFixedSize) {
+            mCountX = mMaxCountX;
+            mCountY = mMaxCountY;
+            return;
+        }
         boolean done;
         int gridCountX = mCountX;
         int gridCountY = mCountY;

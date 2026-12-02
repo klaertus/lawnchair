@@ -55,6 +55,26 @@ class FolderPagedViewTest {
         )
     }
 
+    @Test
+    fun fixedSize_alwaysMaxGrid() {
+        for (n in listOf(0, 1, 3, 8, 12, 22)) {
+            val organizer = FolderGridOrganizer(4, 3).setFixedSize(true).setContentSize(n)
+            assert(organizer.countX == 4 && organizer.countY == 3) {
+                "Fixed size with $n items: got ${organizer.countX}x${organizer.countY}"
+            }
+        }
+    }
+
+    @Test
+    fun fixedSize_toggleRecomputes() {
+        val organizer = FolderGridOrganizer(4, 3).setContentSize(3)
+        assert(organizer.countX == 2 && organizer.countY == 2)
+        organizer.setFixedSize(true).setContentSize(3)
+        assert(organizer.countX == 4 && organizer.countY == 3)
+        organizer.setFixedSize(false).setContentSize(3)
+        assert(organizer.countX == 2 && organizer.countY == 2)
+    }
+
     private fun assertCountXandY(testCase: TestCase, expectedCountX: Int, expectedCountY: Int) {
         val folderGridOrganizer = makeFolderGridOrganizer(testCase)
         assert(folderGridOrganizer.countX == expectedCountX) {
