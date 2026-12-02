@@ -327,8 +327,9 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
                         R.drawable.round_rect_folder, getContext().getTheme()));
         mBackground.setCallback(this);
         preferenceManager2 = PreferenceManager2.INSTANCE.get(context);
-        mFixedSize = PreferenceExtensionsKt.firstBlocking(
-                preferenceManager2.getFixedSizeFolders());
+        // Only for launcher folders (home screen / app drawer), not taskbar folders
+        mFixedSize = mActivityContext instanceof Launcher
+                && PreferenceExtensionsKt.firstBlocking(preferenceManager2.getFixedSizeFolders());
     }
 
     /** Lawnchair: whether open folders use the fixed-size (One UI style) layout. */
@@ -1421,11 +1422,16 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         int left;
         int top;
         if (mFixedSize) {
-            // Lawnchair: open centered on screen, pivot stays on the icon
+            // Lawnchair: open centered on screen. When taller/wider than the bounding box,
+            // stay centered instead of being pinned to its top/left edge.
             left = sTempRect.centerX() - width / 2;
             top = sTempRect.centerY() - height / 2;
-            left = Utilities.boundToRange(left, sTempRect.left, sTempRect.right - width);
-            top = Utilities.boundToRange(top, sTempRect.top, sTempRect.bottom - height);
+            if (width <= sTempRect.width()) {
+                left = Utilities.boundToRange(left, sTempRect.left, sTempRect.right - width);
+            }
+            if (height <= sTempRect.height()) {
+                top = Utilities.boundToRange(top, sTempRect.top, sTempRect.bottom - height);
+            }
             setPivotX(centerX - left);
             setPivotY(centerY - top);
             lp.width = width;
