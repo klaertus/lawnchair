@@ -139,6 +139,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.patrykmichalik.opto.core.PreferenceExtensionsKt;
+import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
 import app.lawnchair.preferences2.PreferenceManager2;
 import app.lawnchair.theme.color.ColorOption;
 import app.lawnchair.theme.color.tokens.ColorTokens;
@@ -300,6 +301,8 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     PreferenceManager2 preferenceManager2;
     // Lawnchair: One UI style fixed-size folders (full width, max grid, centered)
     private final boolean mFixedSize;
+    // Lawnchair: 0 = top, 0.5 = centered, 1 = bottom (fixed-size folders only)
+    private final float mFixedVerticalPosition;
 
     /**
      * Used to inflate the Workspace from XML.
@@ -329,7 +332,9 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         preferenceManager2 = PreferenceManager2.INSTANCE.get(context);
         // Only for launcher folders (home screen / app drawer), not taskbar folders
         mFixedSize = mActivityContext instanceof Launcher
-                && PreferenceExtensionsKt.firstBlocking(preferenceManager2.getFixedSizeFolders());
+                && PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getFixedSizeFolders());
+        mFixedVerticalPosition = Utilities.boundToRange(PreferenceCacheExtensionsKt.firstCached(
+                preferenceManager2.getFixedSizeFoldersVerticalPosition()), 0f, 1f);
     }
 
     /** Lawnchair: whether open folders use the fixed-size (One UI style) layout. */
@@ -1430,7 +1435,8 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
                 left = Utilities.boundToRange(left, sTempRect.left, sTempRect.right - width);
             }
             if (height <= sTempRect.height()) {
-                top = Utilities.boundToRange(top, sTempRect.top, sTempRect.bottom - height);
+                top = sTempRect.top
+                        + Math.round((sTempRect.height() - height) * mFixedVerticalPosition);
             }
             setPivotX(centerX - left);
             setPivotY(centerY - top);

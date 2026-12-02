@@ -77,11 +77,21 @@ fun FolderPreferences(
             )
         }
         PreferenceGroup(heading = stringResource(id = R.string.grid)) {
+            val fixedSizeFoldersAdapter = prefs2.fixedSizeFolders.getAdapter()
             SwitchPreference(
-                adapter = prefs2.fixedSizeFolders.getAdapter(),
+                adapter = fixedSizeFoldersAdapter,
                 label = stringResource(id = R.string.fixed_size_folders_label),
                 description = stringResource(id = R.string.fixed_size_folders_description),
             )
+            ExpandAndShrink(visible = fixedSizeFoldersAdapter.state.value) {
+                SliderPreference(
+                    label = stringResource(id = R.string.fixed_size_folders_vertical_position_label),
+                    adapter = prefs2.fixedSizeFoldersVerticalPosition.getAdapter(),
+                    step = 0.05f,
+                    valueRange = 0F..1F,
+                    showAsPercentage = true,
+                )
+            }
             SliderPreference(
                 label = stringResource(id = R.string.max_folder_columns),
                 adapter = prefs2.folderColumns.getAdapter(),

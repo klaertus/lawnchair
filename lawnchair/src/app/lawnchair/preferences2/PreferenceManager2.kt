@@ -737,6 +737,12 @@ class PreferenceManager2 @Inject constructor(
         onSet = { reloadHelper.reloadGrid() },
     )
 
+    val fixedSizeFoldersVerticalPosition = preference(
+        key = floatPreferencesKey(name = "fixed_size_folders_vertical_position"),
+        defaultValue = 0.5f,
+        onSet = { reloadHelper.reloadGrid() },
+    )
+
     val additionalFonts = preference(
         key = stringPreferencesKey(name = "additional_fonts"),
         defaultValue = "",
