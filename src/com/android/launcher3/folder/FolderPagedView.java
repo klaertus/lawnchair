@@ -143,6 +143,7 @@ public class FolderPagedView extends PagedView<PageIndicatorDots> implements Cli
      */
     private void setupContentDimensions(int count) {
         mAllocatedContentSize = count;
+        mOrganizer.setFixedSize(isFixedSize());
         mOrganizer.setContentSize(count);
         mGridCountX = mOrganizer.getCountX();
         mGridCountY = mOrganizer.getCountY();
@@ -150,6 +151,7 @@ public class FolderPagedView extends PagedView<PageIndicatorDots> implements Cli
         // Update grid size
         for (int i = getPageCount() - 1; i >= 0; i--) {
             getPageAt(i).setGridSize(mGridCountX, mGridCountY);
+            applyFixedCellWidth(getPageAt(i));
         }
     }
 
@@ -402,9 +404,33 @@ public class FolderPagedView extends PagedView<PageIndicatorDots> implements Cli
         page.getShortcutsAndWidgets().setMotionEventSplittingEnabled(false);
         page.setInvertIfRtl(true);
         page.setGridSize(mGridCountX, mGridCountY);
+        applyFixedCellWidth(page);
 
         addView(page, -1, generateDefaultLayoutParams());
         return page;
+    }
+
+    // Lawnchair: One UI style fixed-size folders
+    private boolean isFixedSize() {
+        return mFolder != null && mFolder.isFixedSize();
+    }
+
+    /**
+     * Lawnchair: in fixed-size mode, widen the cells so the page spans the full folder width
+     * instead of leaving the icons clustered on one side.
+     */
+    private void applyFixedCellWidth(CellLayout page) {
+        if (!isFixedSize() || mGridCountX <= 0) {
+            return;
+        }
+        DeviceProfile grid = mFolder.mActivityContext.getDeviceProfile();
+        int pageWidth = mFolder.getFixedContentWidth() - getPaddingLeft() - getPaddingRight()
+                - page.getPaddingLeft() - page.getPaddingRight();
+        int cellWidth = (pageWidth - (mGridCountX - 1) * grid.folderCellLayoutBorderSpacePx.x)
+                / mGridCountX;
+        if (cellWidth > 0) {
+            page.setCellDimensions(cellWidth, page.getCellHeight());
+        }
     }
 
     @Override
@@ -518,7 +544,10 @@ public class FolderPagedView extends PagedView<PageIndicatorDots> implements Cli
         }
         int maxPageHeight = 0;
         for (int i = 0; i < getPageCount(); i++) {
-            maxPageHeight = Math.max(maxPageHeight, getPageAt(i).getDesiredHeightForOccupiedRows());
+            // Lawnchair: fixed-size folders always show every row
+            maxPageHeight = Math.max(maxPageHeight, isFixedSize()
+                    ? getPageAt(i).getDesiredHeight()
+                    : getPageAt(i).getDesiredHeightForOccupiedRows());
         }
         return maxPageHeight + getPaddingTop() + getPaddingBottom();
     }

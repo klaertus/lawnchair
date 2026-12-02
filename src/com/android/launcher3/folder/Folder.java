@@ -298,6 +298,8 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     private @NonNull GradientDrawable mBackground;
 
     PreferenceManager2 preferenceManager2;
+    // Lawnchair: One UI style fixed-size folders (full width, max grid, centered)
+    private final boolean mFixedSize;
 
     /**
      * Used to inflate the Workspace from XML.
@@ -325,6 +327,23 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
                         R.drawable.round_rect_folder, getContext().getTheme()));
         mBackground.setCallback(this);
         preferenceManager2 = PreferenceManager2.INSTANCE.get(context);
+        mFixedSize = PreferenceExtensionsKt.firstBlocking(
+                preferenceManager2.getFixedSizeFolders());
+    }
+
+    /** Lawnchair: whether open folders use the fixed-size (One UI style) layout. */
+    public boolean isFixedSize() {
+        return mFixedSize;
+    }
+
+    /**
+     * Lawnchair: width of the paged content when {@link #isFixedSize()}, so that the folder
+     * spans the folder bounding box minus the device edge margin on each side.
+     */
+    int getFixedContentWidth() {
+        DeviceProfile grid = mActivityContext.getDeviceProfile();
+        return mActivityContext.getFolderBoundingBox().width() - 2 * grid.edgeMarginPx
+                - getPaddingLeft() - getPaddingRight();
     }
 
     @Override
@@ -1399,8 +1418,25 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         int centeredTop = centerY - height / 2;
 
         sTempRect.set(mActivityContext.getFolderBoundingBox());
-        int left = Utilities.boundToRange(centeredLeft, sTempRect.left, sTempRect.right - width);
-        int top = Utilities.boundToRange(centeredTop, sTempRect.top, sTempRect.bottom - height);
+        int left;
+        int top;
+        if (mFixedSize) {
+            // Lawnchair: open centered on screen, pivot stays on the icon
+            left = sTempRect.centerX() - width / 2;
+            top = sTempRect.centerY() - height / 2;
+            left = Utilities.boundToRange(left, sTempRect.left, sTempRect.right - width);
+            top = Utilities.boundToRange(top, sTempRect.top, sTempRect.bottom - height);
+            setPivotX(centerX - left);
+            setPivotY(centerY - top);
+            lp.width = width;
+            lp.height = height;
+            lp.x = left;
+            lp.y = top;
+            mBackground.setBounds(0, 0, width, height);
+            return;
+        }
+        left = Utilities.boundToRange(centeredLeft, sTempRect.left, sTempRect.right - width);
+        top = Utilities.boundToRange(centeredTop, sTempRect.top, sTempRect.bottom - height);
         int[] inOutPosition = new int[]{left, top};
         mActivityContext.updateOpenFolderPosition(inOutPosition, sTempRect, width, height);
         left = inOutPosition[0];
