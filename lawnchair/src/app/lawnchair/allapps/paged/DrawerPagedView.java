@@ -34,6 +34,7 @@ import com.android.launcher3.folder.FolderIcon;
 import com.android.launcher3.model.data.AppInfo;
 import com.android.launcher3.model.data.FolderInfo;
 import com.android.launcher3.model.data.ItemInfo;
+import com.android.launcher3.model.data.PrivateSpaceInstallAppButtonInfo;
 import com.android.launcher3.pageindicators.PageIndicatorDots;
 import com.android.launcher3.views.ActivityContext;
 
@@ -99,8 +100,15 @@ public class DrawerPagedView extends PagedView<PageIndicatorDots>
     /** Rebinds from the personal apps list adapter items. */
     public void bind(List<AdapterItem> items) {
         mLastItems = new ArrayList<>(items);
+        if (mDragKey != null) {
+            // Applied when the drag ends
+            mRebindPending = true;
+            return;
+        }
         rebuild();
     }
+
+    private boolean mRebindPending;
 
     /** Rebuilds the layout from the last items and the stored order. */
     public void rebuild() {
@@ -115,7 +123,9 @@ public class DrawerPagedView extends PagedView<PageIndicatorDots>
                 continue;
             }
             Entry entry = null;
-            if (item.viewType == VIEW_TYPE_ICON && item.itemInfo != null) {
+            if (item.viewType == VIEW_TYPE_ICON && item.itemInfo != null
+                    && item.itemInfo.componentName != null
+                    && !(item.itemInfo instanceof PrivateSpaceInstallAppButtonInfo)) {
                 AppInfo app = item.itemInfo;
                 String key = DrawerOrder.APP_PREFIX + app.toComponentKey().toString();
                 entry = new Entry(key, String.valueOf(app.title), !inPrivateSpace,
@@ -165,6 +175,8 @@ public class DrawerPagedView extends PagedView<PageIndicatorDots>
     private View getOrCreateAppView(String key, AppInfo app) {
         View cached = mViewCache.get(key);
         if (cached instanceof BubbleTextView btv && btv.getTag() == app) {
+            // AppInfo is updated in place (label, icon): refresh the view
+            btv.applyFromApplicationInfo(app);
             return cached;
         }
         int layout = mActivityContext.getDeviceProfile().inv.enableTwoLinesInAllApps
@@ -191,9 +203,12 @@ public class DrawerPagedView extends PagedView<PageIndicatorDots>
         return icon;
     }
 
-    private final Runnable mOrderListener = () -> {
+    private final Runnable mOrderListener = this::onOrderChanged;
+
+    private void onOrderChanged() {
+        // Don't rebuild under the user's finger: the drop rebuilds anyway
         if (mDragKey == null) rebuild();
-    };
+    }
 
     @Override
     protected void onAttachedToWindow() {
@@ -262,7 +277,7 @@ public class DrawerPagedView extends PagedView<PageIndicatorDots>
         if (dragObject.dragSource != this) return;
         mDragKey = null;
         for (Entry e : mEntries) {
-            if (e.reorderable && e.view.getTag() == dragObject.originalDragInfo) {
+            if (e.reorderable && e.view.getTag() == dragObject.dragInfo) {
                 mDragKey = e.key;
                 break;
             }
@@ -279,7 +294,12 @@ public class DrawerPagedView extends PagedView<PageIndicatorDots>
         mReorderAlarm.cancelAlarm();
         mScrollAlarm.cancelAlarm();
         if (mHomeZone != null) mHomeZone.setVisibility(GONE);
+        boolean wasDragging = mDragKey != null;
         mDragKey = null;
+        if (wasDragging && mRebindPending) {
+            mRebindPending = false;
+            post(this::rebuild);
+        }
     }
 
     @Override
@@ -334,7 +354,8 @@ public class DrawerPagedView extends PagedView<PageIndicatorDots>
 
         // Edge of the page: turn the page after a short hover
         int edge = (int) (getWidth() * EDGE_FACTOR / Math.max(1, mCountX));
-        int dir = x < edge ? -1 : (x > getWidth() - edge ? 1 : 0);
+        float viewX = x - getScrollX();
+        int dir = viewX < edge ? -1 : (viewX > getWidth() - edge ? 1 : 0);
         if (mIsRtl) dir = -dir;
         int next = getNextPage() + dir;
         if (dir != 0 && next >= 0 && next < getPageCount()) {
@@ -423,6 +444,14 @@ public class DrawerPagedView extends PagedView<PageIndicatorDots>
     }
 
     @Override
+    public void setPadding(int left, int top, int right, int bottom) {
+        boolean changed = left != getPaddingLeft() || top != getPaddingTop()
+                || right != getPaddingRight() || bottom != getPaddingBottom();
+        super.setPadding(left, top, right, bottom);
+        if (changed) post(this::arrangeChildren);
+    }
+
+    @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         if (w != oldw || h != oldh) {
@@ -437,6 +466,14 @@ public class DrawerPagedView extends PagedView<PageIndicatorDots>
         if (width <= 0 || height <= 0) return;
 
         DeviceProfile dp = mActivityContext.getDeviceProfile();
+        if (mLastDeviceProfile != null && mLastDeviceProfile != dp) {
+            // Icon sizes changed (grid change, fold/unfold): recreate the views
+            mLastDeviceProfile = dp;
+            mViewCache.clear();
+            rebuild();
+            return;
+        }
+        mLastDeviceProfile = dp;
         Point border = dp.folderCellLayoutBorderSpacePx;
         int cellHeight = dp.getAllAppsProfile().getCellHeightPx();
         mCountX = Math.max(1, dp.numShownAllAppsColumns);
@@ -484,8 +521,22 @@ public class DrawerPagedView extends PagedView<PageIndicatorDots>
         CellLayout page = (CellLayout) mInflater.inflate(R.layout.folder_page, this, false);
         page.getShortcutsAndWidgets().setMotionEventSplittingEnabled(false);
         page.setInvertIfRtl(true);
+        // Notification dots / icon updates
+        Launcher.getLauncher(getContext()).getAppsView().getAppsStore()
+                .registerIconContainer(page.getShortcutsAndWidgets());
         return page;
     }
+
+    @Override
+    public void onViewRemoved(View child) {
+        super.onViewRemoved(child);
+        if (child instanceof CellLayout page) {
+            Launcher.getLauncher(getContext()).getAppsView().getAppsStore()
+                    .unregisterIconContainer(page.getShortcutsAndWidgets());
+        }
+    }
+
+    @Nullable private DeviceProfile mLastDeviceProfile;
 
     public CellLayout getPageAt(int index) {
         return (CellLayout) getChildAt(index);
@@ -502,9 +553,9 @@ public class DrawerPagedView extends PagedView<PageIndicatorDots>
         CellLayout page = getPageAt(pageIndex);
         if (page == null) return mEntries.size();
         int[] cell = new int[2];
-        float[] local = new float[] {x, y};
-        Utilities.mapCoordInSelfToDescendant(page, this, local);
-        page.findNearestAreaIgnoreOccupied((int) local[0], (int) local[1], 1, 1, cell);
+        // x/y are in content coordinates (scrollX included), like the page positions
+        page.findNearestAreaIgnoreOccupied((int) (x - page.getLeft()), (int) (y - page.getTop()),
+                1, 1, cell);
         int cellRank = Utilities.boundToRange(cell[1] * mCountX + cell[0], 0,
                 getItemsPerPage() - 1);
         return pageIndex * getItemsPerPage() + cellRank;

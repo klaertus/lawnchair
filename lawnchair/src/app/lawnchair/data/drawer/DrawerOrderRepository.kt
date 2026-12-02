@@ -14,6 +14,7 @@ import com.android.launcher3.util.SafeCloseable
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,7 +29,9 @@ class DrawerOrderRepository private constructor(context: Context) : SafeCloseabl
 
     private val appContext = context.applicationContext
     private val dao = AppDatabase.INSTANCE.get(appContext).drawerOrderDao()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // Single writer: loads and saves run one at a time, in order
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
 
     private val _orderFlow = MutableStateFlow<Map<String, Int>>(emptyMap())
     private val listeners = CopyOnWriteArrayList<Runnable>()

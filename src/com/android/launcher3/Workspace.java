@@ -1992,7 +1992,9 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         }
 
 
-        if (child.getParent() instanceof ShortcutAndWidgetContainer) {
+        // Lawnchair: paged drawer pages aren't workspace/hotseat pages
+        if (child.getParent() instanceof ShortcutAndWidgetContainer
+                && !(source instanceof DrawerPagedView)) {
             mDragSourceInternal = (ShortcutAndWidgetContainer) child.getParent();
         }
 

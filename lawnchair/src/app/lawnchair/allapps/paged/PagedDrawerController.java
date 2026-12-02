@@ -32,6 +32,7 @@ public class PagedDrawerController {
 
     @Nullable private View mRoot;
     @Nullable private View mHomeZone;
+    private int mHeaderPadding;
     @Nullable private DrawerPagedView mPagedView;
     @Nullable private LawnchairAlphabeticalAppsList<?> mAppsList;
 
@@ -104,10 +105,12 @@ public class PagedDrawerController {
         int zoneHeight = mHomeZone.getLayoutParams().height;
         int statusBar = Launcher.getLauncher(mContainer.getContext())
                 .getDeviceProfile().getInsets().top;
-        int rootTop = mRoot.getTop();
-        int zoneTop = Math.max(statusBar, rootTop - zoneHeight);
+        // Icons start below the floating header (same top padding as the apps list)
+        int iconsTop = mRoot.getTop() + mHeaderPadding;
+        int zoneTop = Math.max(statusBar, iconsTop - zoneHeight);
         mHomeZone.setTranslationY(zoneTop);
-        int neededPadding = Math.max(0, zoneTop + zoneHeight - rootTop);
+        mHomeZone.setTranslationZ(1000f);
+        int neededPadding = mHeaderPadding + Math.max(0, zoneTop + zoneHeight - iconsTop);
         if (mPagedView.getPaddingTop() != neededPadding) {
             mPagedView.setPadding(mPagedView.getPaddingLeft(), neededPadding,
                     mPagedView.getPaddingRight(), mPagedView.getPaddingBottom());
@@ -136,9 +139,30 @@ public class PagedDrawerController {
 
         AllAppsRecyclerView rv = mContainer.getActiveRecyclerView();
         if (show && mPagedView != null && rv != null) {
+            mHeaderPadding = rv.getPaddingTop();
             mPagedView.setPadding(rv.getPaddingLeft(), mPagedView.getPaddingTop(),
                     rv.getPaddingRight(), 0);
             mRoot.setPadding(0, 0, 0, rv.getPaddingBottom());
+            layoutHomeZone();
+        }
+        // The A-Z fast scroller makes no sense over the pages
+        View scroller = mContainer.findViewById(R.id.fast_scroller);
+        if (show && scroller != null) {
+            scroller.setVisibility(View.INVISIBLE);
+        }
+    }
+
+    /** Called when the search transition starts, to avoid showing the A-Z list in between. */
+    public void onSearchTransitionStart(boolean goingToSearch) {
+        if (!mEnabled || mRoot == null) return;
+        boolean personal = !mContainer.isUsingTabs()
+                || mContainer.getCurrentPage() == ActivityAllAppsContainerView.AdapterHolder.MAIN;
+        if (goingToSearch) {
+            mRoot.setVisibility(View.GONE);
+        } else if (personal) {
+            mRoot.setVisibility(View.VISIBLE);
+            View appsContainer = mContainer.getAppsRecyclerViewContainer();
+            if (appsContainer != null) appsContainer.setVisibility(View.INVISIBLE);
         }
     }
 }
