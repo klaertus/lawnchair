@@ -29,6 +29,7 @@ class DrawerOrderRepository private constructor(context: Context) : SafeCloseabl
 
     private val appContext = context.applicationContext
     private val dao = AppDatabase.INSTANCE.get(appContext).drawerOrderDao()
+
     // Single writer: loads and saves run one at a time, in order
     @OptIn(ExperimentalCoroutinesApi::class)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
