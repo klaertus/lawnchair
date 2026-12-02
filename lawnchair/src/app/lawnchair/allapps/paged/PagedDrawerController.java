@@ -1,5 +1,6 @@
 package app.lawnchair.allapps.paged;
 
+import android.graphics.Rect;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -12,6 +13,8 @@ import com.android.launcher3.R;
 import com.android.launcher3.allapps.ActivityAllAppsContainerView;
 import com.android.launcher3.allapps.AllAppsRecyclerView;
 import com.android.launcher3.allapps.AlphabeticalAppsList;
+import com.android.launcher3.allapps.FloatingHeaderRow;
+import com.android.launcher3.allapps.FloatingHeaderView;
 import com.android.launcher3.views.ActivityContext;
 
 import app.lawnchair.allapps.LawnchairAlphabeticalAppsList;
@@ -105,8 +108,8 @@ public class PagedDrawerController {
         int zoneHeight = mHomeZone.getLayoutParams().height;
         int statusBar = Launcher.getLauncher(mContainer.getContext())
                 .getDeviceProfile().getInsets().top;
-        // Icons start below the floating header (same top padding as the apps list)
-        int iconsTop = mRoot.getTop() + mHeaderPadding;
+        // Icons start right below what the header really shows (search bar, suggestions...)
+        int iconsTop = mRoot.getTop() + headerContentBottom();
         int zoneTop = Math.max(statusBar, iconsTop - zoneHeight);
         mHomeZone.setTranslationY(zoneTop);
         mHomeZone.setTranslationZ(1000f);
@@ -115,6 +118,40 @@ public class PagedDrawerController {
             mPagedView.setPadding(mPagedView.getPaddingLeft(), neededPadding,
                     mPagedView.getPaddingRight(), mPagedView.getPaddingBottom());
         }
+    }
+
+    /**
+     * Height, from the top of the pages, of the visible header content. The list reserves room
+     * for rows that may be empty (e.g. suggestions); the pages use only what is shown.
+     */
+    private int headerContentBottom() {
+        int bottom = -1;
+        Rect r = new Rect();
+        View search = mContainer.getSearchView();
+        if (search != null && search.isShown() && search.getHeight() > 0) {
+            r.set(0, 0, search.getWidth(), search.getHeight());
+            mContainer.offsetDescendantRectToMyCoords(search, r);
+            // Only a search bar at the top of the drawer pushes the pages down
+            if (r.top < mContainer.getHeight() / 2) bottom = Math.max(bottom, r.bottom);
+        }
+        FloatingHeaderView header = mContainer.getFloatingHeaderView();
+        if (header != null && header.isShown()) {
+            for (int i = 0; i < header.getChildCount(); i++) {
+                View child = header.getChildAt(i);
+                if (child.getVisibility() != View.VISIBLE || child.getHeight() == 0) continue;
+                if (child instanceof FloatingHeaderRow row
+                        && !(row.hasVisibleContent() && row.shouldDraw())) {
+                    continue;
+                }
+                r.set(0, 0, child.getWidth(), child.getHeight());
+                mContainer.offsetDescendantRectToMyCoords(child, r);
+                bottom = Math.max(bottom, r.bottom);
+            }
+        }
+        if (bottom < 0) return mHeaderPadding;
+        int gap = mContainer.getResources().getDimensionPixelSize(
+                R.dimen.all_apps_search_bar_bottom_padding);
+        return Math.max(0, bottom + gap - mRoot.getTop());
     }
 
     /** Re-reads the personal list items into the pages. */
